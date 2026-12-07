@@ -21,6 +21,10 @@ jobs:
           cp icon-only.png resources/icon-only.png
       - run: npm install
       - run: npx cap add android
+      - name: Alarm sound
+        run: |
+          mkdir -p android/app/src/main/res/raw
+          cp alarm.wav android/app/src/main/res/raw/alarm.wav
       - name: Icon
         run: npx --yes @capacitor/assets generate --android --iconBackgroundColor '#08493b' --iconBackgroundColorDark '#08493b'
       - name: Permissions
