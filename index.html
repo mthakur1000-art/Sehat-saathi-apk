@@ -1310,7 +1310,7 @@ function renderReminder(){
  r.items.forEach(function(it){
   h+='<div class="rem"><span class="lbl">'+esc(it.label)+'</span><input type="time" class="inp" data-rt="'+it.id+'" value="'+it.t+'" aria-label="'+esc(it.label)+' time"><label class="sw"><input type="checkbox" data-ro="'+it.id+'"'+(it.on?' checked':'')+' aria-label="'+esc(it.label)+' reminder"><span></span></label></div>';
  });
- h+='</div><div class="card"><div class="rem" style="border:0;padding:0"><span class="lbl">Sound and vibration</span><label class="sw"><input type="checkbox" id="r-sound"'+(r.sound?' checked':'')+' aria-label="Sound"><span></span></label></div>'
+ h+='</div><div class="card"><div class="rem" style="border:0;padding:0"><span class="lbl">Alarm sound and vibration</span><label class="sw"><input type="checkbox" id="r-sound"'+(r.sound?' checked':'')+' aria-label="Sound"><span></span></label></div>'
   +'<div class="row"><button class="btn ghost" id="r-test-w">Test water reminder</button><button class="btn ghost" id="r-test-m">Test meal reminder</button></div>'+(LN()?'<div class="row"><button class="btn" id="r-test-n">Test phone notification</button></div>':'')
   +'<p class="note">'+(LN()?'Reminders arrive as phone notifications even when the app is closed. If they do not come, allow Notifications and Alarms for this app in phone settings, and turn off battery saving for it.':'Reminders only ring while this app is open on your phone. They will not ring if the app is closed or the phone is locked. The installed Android app sends real phone notifications.')+'</p></div>';
  $('#v-reminder').innerHTML=h;
@@ -1381,11 +1381,12 @@ function notify(type,it){
 function LN(){try{return window.Capacitor&&window.Capacitor.isNativePlatform&&window.Capacitor.isNativePlatform()&&window.Capacitor.Plugins&&window.Capacitor.Plugins.LocalNotifications||null}catch(e){return null}}
 function ensureScreenItem(){if(!S.rem.items.some(function(x){return x.id==='sc'}))S.rem.items.push({id:'sc',kind:'screen',label:'Screen time check',t:'21:00',on:true})}
 var schedTimer=0;
+function chId(){return S.rem.sound?'hp-alarm':'hp-quiet'}
 function schedNative(askPerm){clearTimeout(schedTimer);schedTimer=setTimeout(function(){doSched(askPerm)},400)}
 function doSched(askPerm){
  var P=LN();if(!P)return;
  var list=[],n=1,r=S.rem;
- function add(title,body,t,ch){var m=toMin(t);list.push({id:n++,title:title,body:body,channelId:'hp-rem',schedule:{on:{hour:Math.floor(m/60)%24,minute:m%60},allowWhileIdle:true}})}
+ function add(title,body,t,ch){var m=toMin(t);list.push({id:n++,title:title,body:body,channelId:chId(),schedule:{on:{hour:Math.floor(m/60)%24,minute:m%60},allowWhileIdle:true}})}
  if(r.water.on){var a=toMin(r.water.from),b=toMin(r.water.to),ev=Math.max(15,r.water.every);for(var m=a;m<=b&&list.length<40;m+=ev){add('Time to drink water','Have a glass of water. Open Health Partner to log it.',('0'+Math.floor(m/60)).slice(-2)+':'+('0'+m%60).slice(-2))}}
  r.items.forEach(function(it){
   if(!it.on)return;
@@ -1395,7 +1396,7 @@ function doSched(askPerm){
  });
  function go(){
   P.getPending().then(function(p){return p&&p.notifications&&p.notifications.length?P.cancel({notifications:p.notifications}):0}).catch(function(){}).then(function(){
-   try{if(P.createChannel)P.createChannel({id:'hp-rem',name:'Reminders',description:'Water, meal, workout and screen time reminders',importance:4,vibration:!!r.sound,sound:r.sound?undefined:null})}catch(e){}
+   try{if(P.createChannel){P.createChannel({id:'hp-alarm',name:'Alarm reminders',description:'Reminders that ring like an alarm',importance:5,visibility:1,vibration:true,sound:'alarm.wav'});P.createChannel({id:'hp-quiet',name:'Silent reminders',description:'Reminders without sound',importance:3,vibration:false,sound:null})}}catch(e){}
    if(list.length)return P.schedule({notifications:list});
   }).catch(function(e){try{toast('Could not set phone reminders')}catch(x){}});
  }
@@ -1502,7 +1503,7 @@ $('#v-reminder').addEventListener('click',function(e){
  unlock();
  if(b.id==='r-test-w')notify('water');
  else if(b.id==='r-test-m')notify('meal',{label:'Lunch'});
- else if(b.id==='r-test-n'){var P=LN();if(P)P.requestPermissions().then(function(q){if(q.display!=='granted'){toast('Allow notifications in phone settings');return}return P.schedule({notifications:[{id:9999,title:'Health Partner',body:'Phone notification works.',channelId:'hp-rem',schedule:{at:new Date(Date.now()+3000)}}]}).then(function(){toast('Notification in 3 seconds')})}).catch(function(){})}
+ else if(b.id==='r-test-n'){var P=LN();if(P)P.requestPermissions().then(function(q){if(q.display!=='granted'){toast('Allow notifications in phone settings');return}return P.schedule({notifications:[{id:9999,title:'Health Partner',body:'Phone notification works.',channelId:chId(),schedule:{at:new Date(Date.now()+3000)}}]}).then(function(){toast('Notification in 3 seconds')})}).catch(function(){})}
 });
 
 $('#p-name').addEventListener('input',onProfileInput);
