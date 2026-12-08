@@ -402,6 +402,17 @@ h2{font-size:17px}
       </div>
     </div>
 
+    <div class="card" id="steps-card">
+      <h2 class="ti"><span class="ico"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 4c2 0 3 2 3 4s-1 4-3 4-3-2-3-4 1-4 3-4z"/><path d="M16 12c2 0 3 2 3 4s-1 4-3 4-3-2-3-4 1-4 3-4z"/></svg></span>Steps</h2>
+      <div id="st-sum"></div>
+      <p class="note" id="st-mode"></p>
+      <div class="row"><div class="field" style="flex:1;min-width:120px"><label class="sr" for="st-in">Steps today</label><input id="st-in" type="number" inputmode="numeric" min="0" max="100000" placeholder="Steps today"></div><button class="btn ghost" id="st-save">Save</button></div>
+      <div class="field"><span class="lbl">Daily step goal</span><input id="st-goal" type="number" inputmode="numeric" min="1000" max="50000" step="500" aria-label="Daily step goal"></div>
+      <p class="eyebrow">Steps, last 7 days (dashed line = goal)</p>
+      <div id="st-chart"></div>
+      <p class="note" id="st-week"></p>
+    </div>
+
     <div class="card" id="screen-card">
       <h2 class="ti"><span class="ico"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 3h10a1 1 0 0 1 1 1v16a1 1 0 0 1-1 1H7a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1z"/><path d="M11 18h2"/></svg></span>Screen time</h2>
       <p class="note">Open Digital Wellbeing on your phone (Settings, then Digital Wellbeing), or Screen Time on iPhone, and type today's numbers here. This app cannot read other apps' usage by itself.</p>
@@ -736,6 +747,7 @@ var DEF={
  diet:'veg',
  hw:{level:'easy'},
  lim:{t:240,s:60},
+ sg:8000,
  rem:{
   water:{on:true,every:60,from:'07:00',to:'22:00'},
   sound:true,
@@ -760,6 +772,8 @@ try{
   if(sv.diet) S.diet=sv.diet;
   if(sv.hw&&(sv.hw.level==='easy'||sv.hw.level==='medium')) S.hw.level=sv.hw.level;
   if(sv.lim&&sv.lim.t>0&&sv.lim.s>0) S.lim={t:sv.lim.t,s:sv.lim.s};
+  if(sv.sg>=1000&&sv.sg<=50000) S.sg=sv.sg;
+  if(typeof sv.stb==='number') S.stb=sv.stb;
   if(sv.rem){
    if(sv.rem.water) S.rem.water=Object.assign(S.rem.water,sv.rem.water);
    if(typeof sv.rem.sound==='boolean') S.rem.sound=sv.rem.sound;
@@ -1063,7 +1077,7 @@ function checkWeek(){
  }
 }
 function updateAll(){
- renderJourney();checkWeek();renderScreen();
+ renderJourney();checkWeek();renderScreen();renderSteps();
  updateHeader();updateSummary();renderGoalToday();renderLog();updateWater();renderHistory();renderTodayWk();
  var r=currentRoute();
  if(r==='gain-plan'||r==='lose-plan')renderPlan(r==='gain-plan'?'gain':'lose');
@@ -1107,6 +1121,43 @@ function renderScreen(){
  }
  $('#sc-chart-t').innerHTML=ch(tv,L.t);$('#sc-chart-s').innerHTML=ch(sv,L.s);
  $('#sc-week').textContent=tot7?'Social media this week: '+fmtM(tot7)+'. That is about '+Math.floor(tot7/45)+' workouts of 45 minutes.':'Save your numbers each day to see your week here.';
+}
+
+
+/* ---------- Steps ---------- */
+function stOf(k){return peek(k).st||0}
+function PM(){try{return window.Capacitor&&window.Capacitor.isNativePlatform&&window.Capacitor.isNativePlatform()&&window.Capacitor.Plugins&&window.Capacitor.Plugins.CapacitorPedometer||null}catch(e){return null}}
+var stAuto=false;
+function renderSteps(){
+ var el=$('#st-sum');if(!el)return;
+ var n=stOf(curDay),g=S.sg,p=S.profile,hcm=p.h||165,kg=p.w||65;
+ var km=n*hcm*0.415/100000,kc=Math.round(0.57*kg*km),pct=Math.min(100,n/g*100);
+ el.innerHTML='<p class="big">'+fmt(n)+' <small>/ '+fmt(g)+' steps</small></p><div class="sbar"><i style="width:'+pct.toFixed(0)+'%"></i></div>'
+  +'<p class="note">About '+km.toFixed(2)+' km and '+fmt(kc)+' kcal burned by walking. These are estimates from your height and weight.'+(n>=g?' Goal done. Well done!':(n?' '+fmt(g-n)+' steps to go.':''))+'</p>';
+ $('#st-mode').textContent=PM()?(stAuto?'Steps are counted automatically by your phone sensor. You can also correct the number below.':'Automatic step counting is not active. Allow Physical activity permission in phone settings, or type your steps below.'):'In the installed Android app, steps are counted automatically. Here in the browser, type your steps from your phone or watch.';
+ var v=[],lb=[],tot=0;
+ for(var i=6;i>=0;i--){var d=new Date();d.setDate(d.getDate()-i);var x=stOf(dkey(d));v.push(x);tot+=x;lb.push(i===0?'Today':DAYS3[d.getDay()])}
+ var mx=Math.max.apply(null,v.concat([g*1.25,1]));
+ var cols=v.map(function(x,i){return '<div class="col"><div class="bar '+(x>=g?'sc':'')+(i===6?' today':'')+'" style="height:'+Math.max(0,x/mx*100).toFixed(1)+'%" title="'+fmt(x)+' steps"></div></div>'}).join('');
+ var lab='<div class="cl">'+v.map(function(x,i){return '<span><b>'+(x?(x>=1000?(Math.round(x/100)/10)+'k':x):'-')+'</b>'+lb[i]+'</span>'}).join('')+'</div>';
+ $('#st-chart').innerHTML='<div class="chart">'+cols+'<div class="goal" style="bottom:'+(g/mx*100).toFixed(1)+'%"></div></div>'+lab;
+ var days=v.filter(function(x){return x>0}).length;
+ $('#st-week').textContent=tot?'This week: '+fmt(tot)+' steps, average '+fmt(Math.round(tot/Math.max(days,1)))+' a day.':'Your week will show here once steps are saved.';
+}
+function fillSteps(){var a=$('#st-in'),b=$('#st-goal');if(a&&document.activeElement!==a)a.value=stOf(curDay)||'';if(b&&document.activeElement!==b)b.value=S.sg}
+function addSteps(n){var d=day();d.st=(d.st||0)+n;save();fillSteps();renderSteps()}
+function onStep(ev){
+ var raw=ev&&typeof ev.numberOfSteps==='number'?ev.numberOfSteps:null;if(raw===null)return;
+ if(typeof S.stb!=='number'||raw<S.stb){S.stb=raw;save();return}
+ var d=raw-S.stb;S.stb=raw;
+ if(d>0&&d<20000)addSteps(d);else save();
+}
+function startSteps(){
+ var P=PM();if(!P)return;
+ P.requestPermissions().then(function(q){
+  if(q&&q.activityRecognition&&q.activityRecognition!=='granted'){stAuto=false;renderSteps();return}
+  return P.addListener('measurement',onStep).then(function(){return P.startMeasurementUpdates()}).then(function(){stAuto=true;renderSteps()});
+ }).catch(function(){stAuto=false;renderSteps()});
 }
 
 /* ---------- Plans ---------- */
@@ -1318,7 +1369,7 @@ function renderReminder(){
 var fired={};
 function tick(){
  var now=new Date(),dk=dkey(now);
- if(dk!==curDay){curDay=dk;fillScreen();updateAll()}
+ if(dk!==curDay){curDay=dk;fillScreen();fillSteps();updateAll()}
  var mm=now.getHours()*60+now.getMinutes(),key=dk+'-'+mm;
  var w=S.rem.water;
  if(w.on){
@@ -1506,6 +1557,10 @@ $('#v-reminder').addEventListener('click',function(e){
  else if(b.id==='r-test-n'){var P=LN();if(P)P.requestPermissions().then(function(q){if(q.display!=='granted'){toast('Allow notifications in phone settings');return}return P.schedule({notifications:[{id:9999,title:'Health Partner',body:'Phone notification works.',channelId:chId(),schedule:{at:new Date(Date.now()+3000)}}]}).then(function(){toast('Notification in 3 seconds')})}).catch(function(){})}
 });
 
+
+$('#st-save').addEventListener('click',function(){var n=Math.round(+$('#st-in').value);if(!(n>=0&&n<=100000)){toast('Enter steps between 0 and 100000');return}day().st=n;save();renderSteps();toast('Steps saved')});
+$('#st-goal').addEventListener('input',function(){var g=Math.round(+this.value);if(g>=1000&&g<=50000){S.sg=g;save();renderSteps()}});
+
 $('#p-name').addEventListener('input',onProfileInput);
 ['#p-age','#p-h','#p-w','#p-tw'].forEach(function(s){$(s).addEventListener('input',onProfileInput)});
 $('#p-act').addEventListener('change',onProfileInput);
@@ -1520,7 +1575,7 @@ $('#p-goal').addEventListener('click',function(e){
 window.addEventListener('hashchange',function(){route();window.scrollTo(0,0)});
 
 /* ---------- Boot ---------- */
-ensureScreenItem();renderMealSeg();renderComposer();fillScreen();updateAll();route();schedNative(true);
+ensureScreenItem();renderMealSeg();renderComposer();fillScreen();fillSteps();updateAll();route();schedNative(true);startSteps();
 setInterval(tick,15000);
 })();
 </script>
