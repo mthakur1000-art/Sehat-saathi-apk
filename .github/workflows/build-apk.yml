@@ -100,6 +100,25 @@ jobs:
         if: env.MODE == 'apk-test'
         run: cd android && chmod +x gradlew && ./gradlew assembleDebug
 
+      - name: Check what is inside the APK
+        if: env.MODE == 'apk-test'
+        run: |
+          APK=android/app/build/outputs/apk/debug/app-debug.apk
+          AAPT=$(ls "$ANDROID_HOME"/build-tools/*/aapt2 | tail -1)
+          echo "=== APK info ==="
+          "$AAPT" dump badging "$APK" | grep -E "^package|targetSdkVersion|compileSdkVersion|application-label:|application-icon|launchable" || true
+          echo "=== icon files inside APK ==="
+          unzip -l "$APK" | grep -E "ic_launcher|hp_icon|splash" | head -40 || true
+          echo "=== hash: icon we generated vs icon packed in APK ==="
+          sha256sum android/app/src/main/res/mipmap-xxxhdpi/ic_launcher.png
+          for f in $(unzip -Z1 "$APK" | grep -E "mipmap-xxxhdpi.*/ic_launcher\.png$"); do
+            echo -n "$f  "; unzip -p "$APK" "$f" | sha256sum
+          done
+          echo "=== manifest icon lines ==="
+          grep -n "icon" android/app/src/main/AndroidManifest.xml || true
+          echo "=== res/mipmap folders in project ==="
+          find android/app/src/main/res -maxdepth 2 -path "*mipmap*" -type f | sort | head -40
+
       - name: Save test APK
         if: env.MODE == 'apk-test'
         uses: actions/upload-artifact@v4
