@@ -1,0 +1,47 @@
+name: Test release build (temporary)
+
+on:
+  push:
+    branches: [test-release-build]
+
+jobs:
+  t:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 21
+      - run: sudo apt-get update -qq && sudo apt-get install -y -qq imagemagick
+      - run: |
+          mkdir -p www && cp index.html www/index.html
+          npm install --no-audit --no-fund
+          npx cap add android
+          python3 prepare.py --release 7
+          npx cap sync android
+      - name: Build with a throwaway key (same logic as the real workflow)
+        run: |
+          PASS=$(openssl rand -hex 12)
+          keytool -genkeypair -noprompt -keystore "$RUNNER_TEMP/t.jks" -storetype JKS -alias upload -keyalg RSA -keysize 2048 -validity 10 -storepass "$PASS" -keypass "$PASS" -dname "CN=test"
+          KEYSTORE_SECRET="$(base64 -w0 "$RUNNER_TEMP/t.jks"):$PASS"
+          PW="${KEYSTORE_SECRET#*:}"
+          echo "::add-mask::$PW"
+          echo "${KEYSTORE_SECRET%%:*}" | base64 -d > "$RUNNER_TEMP/upload.jks"
+          export KEYSTORE_PATH="$RUNNER_TEMP/upload.jks" KEYSTORE_PASSWORD="$PW" KEY_ALIAS=upload KEY_PASSWORD="$PW"
+          cd android && chmod +x gradlew && ./gradlew bundleRelease assembleRelease
+      - name: Inspect result
+        run: |
+          echo "=== outputs ==="
+          ls -la android/app/build/outputs/bundle/release/ android/app/build/outputs/apk/release/
+          BT=$(ls -d "$ANDROID_HOME"/build-tools/* | tail -1)
+          APK=$(ls android/app/build/outputs/apk/release/*.apk | head -1)
+          echo "=== APK badging ==="
+          "$BT/aapt2" dump badging "$APK" | grep -E "^package|targetSdkVersion|application-label:|application-icon-640" || true
+          echo "=== signature ==="
+          "$BT/apksigner" verify --verbose "$APK" 2>&1 | head -6
+          echo "=== AAB entries (sample) ==="
+          unzip -l android/app/build/outputs/bundle/release/*.aab | grep -E "AndroidManifest|hp_icon_fg|alarm|classes" | head -8
