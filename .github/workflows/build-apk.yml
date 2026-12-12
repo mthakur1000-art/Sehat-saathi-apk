@@ -28,7 +28,14 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
-      # ---------- Upload key banana (sirf ek baar) ----------
+      # ---------- Upload key banana (sirf PRIVATE repo me) ----------
+      - name: Stop if repo is public
+        if: env.MODE == 'make-keystore' && github.event.repository.private == false
+        run: |
+          echo "Ye repo PUBLIC hai. Yahan key banane par koi bhi use download kar sakta hai."
+          echo "Key ko apne computer ya phone par banao, ya pehle repo ko Private karo."
+          exit 1
+
       - name: Make upload keystore
         if: env.MODE == 'make-keystore'
         run: |
@@ -38,8 +45,7 @@ jobs:
             -alias upload -keyalg RSA -keysize 2048 -validity 10000 \
             -storepass "$PASS" -keypass "$PASS" \
             -dname "CN=Health Partner, O=Health Partner, C=IN"
-          base64 -w0 upload.jks > upload.jks.base64.txt
-          printf 'KEYSTORE_PASSWORD=%s\nKEY_ALIAS=upload\nKEY_PASSWORD=%s\n' "$PASS" "$PASS" > keystore-info.txt
+          echo "$(base64 -w0 upload.jks):$PASS" > keystore-secret.txt
 
       - name: Save keystore (PRIVATE, 2 din me hat jayegi)
         if: env.MODE == 'make-keystore'
@@ -48,8 +54,7 @@ jobs:
           name: keystore-PRIVATE
           path: |
             upload.jks
-            upload.jks.base64.txt
-            keystore-info.txt
+            keystore-secret.txt
           retention-days: 2
 
       # ---------- App banana ----------
@@ -108,25 +113,21 @@ jobs:
           path: android/app/build/outputs/apk/debug/app-debug.apk
 
       # ---------- Play Store AAB ----------
-      - name: Restore upload keystore
-        if: env.MODE == 'play-store-aab'
-        env:
-          KEYSTORE_BASE64: ${{ secrets.KEYSTORE_BASE64 }}
-        run: |
-          if [ -z "$KEYSTORE_BASE64" ]; then
-            echo "KEYSTORE_BASE64 secret nahi mila. Pehle make-keystore chalao aur 4 secrets banao (guide dekho)."
-            exit 1
-          fi
-          echo "$KEYSTORE_BASE64" | base64 -d > "$RUNNER_TEMP/upload.jks"
-
       - name: Build signed AAB and APK
         if: env.MODE == 'play-store-aab'
         env:
-          KEYSTORE_PATH: ${{ runner.temp }}/upload.jks
-          KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
-          KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
-          KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
-        run: cd android && chmod +x gradlew && ./gradlew bundleRelease assembleRelease
+          # Ek hi secret: "<keystore base64>:<password>"  (naam: KEYSTORE_SECRET)
+          KEYSTORE_SECRET: ${{ secrets.KEYSTORE_SECRET }}
+        run: |
+          if [ -z "$KEYSTORE_SECRET" ]; then
+            echo "KEYSTORE_SECRET nahi mila. Settings -> Secrets and variables -> Actions me ye secret banao (guide dekho)."
+            exit 1
+          fi
+          PW="${KEYSTORE_SECRET#*:}"
+          echo "::add-mask::$PW"
+          echo "${KEYSTORE_SECRET%%:*}" | base64 -d > "$RUNNER_TEMP/upload.jks"
+          export KEYSTORE_PATH="$RUNNER_TEMP/upload.jks" KEYSTORE_PASSWORD="$PW" KEY_ALIAS=upload KEY_PASSWORD="$PW"
+          cd android && chmod +x gradlew && ./gradlew bundleRelease assembleRelease
 
       - name: Save AAB (Play Store par ye dalna hai)
         if: env.MODE == 'play-store-aab'
