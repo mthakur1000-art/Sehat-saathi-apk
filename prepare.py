@@ -348,6 +348,14 @@ public class HpBootReceiver extends BroadcastReceiver {
 
 PLUGIN_JAVA = r'''package PKG_NAME;
 
+import android.app.NotificationChannel;
+import android.app.NotificationManager;
+import android.content.Context;
+import android.media.AudioManager;
+import android.os.Build;
+
+import androidx.core.app.NotificationManagerCompat;
+
 import com.getcapacitor.JSArray;
 import com.getcapacitor.JSObject;
 import com.getcapacitor.Plugin;
@@ -392,10 +400,32 @@ public class HpAlarmPlugin extends Plugin {
                     call.getString("title", "Health Partner"),
                     call.getString("body", "Alarm test"),
                     ring == null || ring, true);
-            call.resolve();
+            call.resolve(diagnose());
         } catch (Exception e) {
             call.reject("Test alarm nahi laga: " + e.getMessage());
         }
+    }
+
+    /** Phone ki wo settings jinse alarm ki awaaz band ho sakti hai. */
+    private JSObject diagnose() {
+        JSObject r = new JSObject();
+        try {
+            Context c = getContext();
+            NotificationManager nm = c.getSystemService(NotificationManager.class);
+            r.put("notificationsEnabled", NotificationManagerCompat.from(c).areNotificationsEnabled());
+            int imp = -1;
+            if (Build.VERSION.SDK_INT >= 26) {
+                NotificationChannel ch = nm.getNotificationChannel(HpAlarmScheduler.CH_ALARM);
+                if (ch != null) imp = ch.getImportance();
+            }
+            r.put("channelImportance", imp);
+            AudioManager am = c.getSystemService(AudioManager.class);
+            r.put("alarmVolume", am.getStreamVolume(AudioManager.STREAM_ALARM));
+            r.put("alarmVolumeMax", am.getStreamMaxVolume(AudioManager.STREAM_ALARM));
+            r.put("dnd", nm.getCurrentInterruptionFilter());
+        } catch (Exception ignored) {
+        }
+        return r;
     }
 }
 '''
