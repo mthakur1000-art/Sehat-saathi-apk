@@ -16,7 +16,7 @@ import re
 import subprocess
 import sys
 
-PKG = "com.healthpartner.app"
+PKG = "com.mthakur1000.healthpartner"
 RES = "android/app/src/main/res"
 JAVA_DIR = "android/app/src/main/java/" + PKG.replace(".", "/")
 MANIFEST = "android/app/src/main/AndroidManifest.xml"
