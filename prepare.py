@@ -367,9 +367,30 @@ import com.getcapacitor.annotation.CapacitorPlugin;
 @CapacitorPlugin(name = "HpAlarm")
 public class HpAlarmPlugin extends Plugin {
 
+    /** Android 12+: exact alarm ki ijazat chahiye. Nahi hai to settings page khol do. */
+    private boolean exactOk(PluginCall call) {
+        try {
+            if (Build.VERSION.SDK_INT >= 31) {
+                android.app.AlarmManager am = getContext().getSystemService(android.app.AlarmManager.class);
+                if (!am.canScheduleExactAlarms()) {
+                    android.content.Intent i = new android.content.Intent(
+                            android.provider.Settings.ACTION_REQUEST_SCHEDULE_EXACT_ALARM,
+                            android.net.Uri.parse("package:" + getContext().getPackageName()));
+                    i.addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK);
+                    getContext().startActivity(i);
+                    call.reject("Alarms & reminders permission needed: turn ON 'Allow setting alarms and reminders' for Health Partner, come back and test again.");
+                    return false;
+                }
+            }
+        } catch (Exception ignored) {
+        }
+        return true;
+    }
+
     /** items: [{id, hour, minute, title, body}], ring: true/false */
     @PluginMethod
     public void replaceAll(PluginCall call) {
+        if (!exactOk(call)) return;
         try {
             JSArray items = call.getArray("items");
             Boolean ring = call.getBoolean("ring", true);
@@ -391,6 +412,7 @@ public class HpAlarmPlugin extends Plugin {
     /** Test: kuch second baad ek baar bajta hai */
     @PluginMethod
     public void testIn(PluginCall call) {
+        if (!exactOk(call)) return;
         try {
             Integer sec = call.getInt("seconds", 3);
             Boolean ring = call.getBoolean("ring", true);
@@ -472,6 +494,7 @@ def patch_manifest():
     perms = [
         "android.permission.POST_NOTIFICATIONS",
         "android.permission.RECEIVE_BOOT_COMPLETED",
+        "android.permission.SCHEDULE_EXACT_ALARM",
         "android.permission.VIBRATE",
         "android.permission.ACTIVITY_RECOGNITION",
     ]
