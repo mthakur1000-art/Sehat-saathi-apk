@@ -129,7 +129,12 @@ jobs:
           echo "::add-mask::$PW"
           echo "${KEYSTORE_SECRET%%:*}" | base64 -d > "$RUNNER_TEMP/upload.jks"
           export KEYSTORE_PATH="$RUNNER_TEMP/upload.jks" KEYSTORE_PASSWORD="$PW" KEY_ALIAS=upload KEY_PASSWORD="$PW"
-          cd android && chmod +x gradlew && ./gradlew bundleRelease assembleRelease
+          cd android && chmod +x gradlew
+          for n in 1 2 3 4; do
+            ./gradlew bundleRelease assembleRelease && exit 0
+            echo "Gradle fail (try $n) - Maven busy, retrying in 40s"; sleep 40
+          done
+          exit 1
 
       - name: Save AAB (Play Store par ye dalna hai)
         if: env.MODE == 'play-store-aab'
