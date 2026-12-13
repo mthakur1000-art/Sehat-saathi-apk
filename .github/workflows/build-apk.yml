@@ -123,6 +123,8 @@ jobs:
             echo "KEYSTORE_SECRET nahi mila. Settings -> Secrets and variables -> Actions me ye secret banao (guide dekho)."
             exit 1
           fi
+          KEYSTORE_SECRET="$(printf '%s' "$KEYSTORE_SECRET" | tr -d ' \r\n\t')"
+          echo "Secret length: ${#KEYSTORE_SECRET} (sahi: 2906), colons: $(printf '%s' "$KEYSTORE_SECRET" | tr -cd ':' | wc -c) (sahi: 1)"
           PW="${KEYSTORE_SECRET#*:}"
           echo "::add-mask::$PW"
           echo "${KEYSTORE_SECRET%%:*}" | base64 -d > "$RUNNER_TEMP/upload.jks"
